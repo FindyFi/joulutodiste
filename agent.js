@@ -28,6 +28,16 @@ else if (config.client_id && config.client_secret) {
 else {
   throw new Error('No authentication method configured!')
 }
+// The agent returns false when a Procivis call fails, after logging the status
+// and Procivis's error message. Stop startup there with a clear error instead
+// of crashing later on undefined, which made pm2 restart us in a tight loop.
+function check(result, what) {
+  if (result === false || result == null) {
+    throw new Error(`Procivis API call failed: ${what}. Is ${config.api_base} up, and is the token valid?`)
+  }
+  return result
+}
+
 const agent = new Agent(agentParams)
 await agent.authenticate(authParams)
 await agent.setOrganization(await initOrg())
@@ -40,21 +50,21 @@ agent.schemas.proof = await initVerificationSchema()
 export { agent }
 
 async function initOrg() {
-  const list = await agent.getOrganizations({sort: 'createdDate', sortDirection: 'DESC'})
+  const list = check(await agent.getOrganizations({sort: 'createdDate', sortDirection: 'DESC'}), 'list organisations')
   const orgs = list?.values || (Array.isArray(list) ? list : [])
 
   if (orgs.length === 0) {
-    const created = await agent.createOrganization({})
+    const created = check(await agent.createOrganization({}), 'create organisation')
     console.log('Created organisation:', created.id)
     return { id: created.id }
   }
 
   for (const org of orgs) {
-    const dids = await agent.getDIDs({
+    const dids = check(await agent.getDIDs({
       organisationId: org.id,
       "didMethods[]": 'WEB',
       name: config.issuer_url
-    })
+    }), `list DIDs of organisation ${org.id}`)
     if (dids?.values?.length > 0) {
       // console.log(`Found organisation ${org.id} with DID "${config.issuer_url}"`)
       return org
@@ -65,7 +75,7 @@ async function initOrg() {
 
 async function initKey() {
   let key = {}
-  const list = await agent.getKeys({ name: config.issuer_url, sort: 'createdDate', sortDirection: 'DESC' })
+  const list = check(await agent.getKeys({ name: config.issuer_url, sort: 'createdDate', sortDirection: 'DESC' }), 'list keys')
   const id = list?.values?.at(0)?.id // use the first returned
   if (id) {
     key = list?.values?.at(0)
@@ -78,7 +88,7 @@ async function initKey() {
       storageType: 'INTERNAL',
       storageParams: {}
     }
-    key = await agent.createKey(data)
+    key = check(await agent.createKey(data), 'create key')
     console.log('New key: ', key)
   }
   return key?.id
@@ -91,11 +101,11 @@ async function initDID(url) {
     sort: 'createdDate',
     sortDirection: 'DESC'
   }
-  const list = await agent.getDIDs(listParams)
+  const list = check(await agent.getDIDs(listParams), `list DIDs named ${url}`)
   const id = list?.values?.at(0)?.id // use the first returned
   let identifier, keyId
   if (id) {
-    identifier = await agent.getDID(id)
+    identifier = check(await agent.getDID(id), `get DID ${id}`)
     keyId = identifier?.did?.keys?.assertionMethod?.at(0)?.id
   }
   else {
@@ -128,11 +138,11 @@ async function initCredentialSchema() {
     sort: 'createdDate',
     sortDirection: 'DESC'
   }
-  const list = await agent.getCredentialSchemas(searchParams)
+  const list = check(await agent.getCredentialSchemas(searchParams), 'list credential schemas')
   const id = list?.values?.at(0)?.id // use the first returned
   let schema = {}
   if (id) {
-    schema = await agent.getCredentialSchema(id)
+    schema = check(await agent.getCredentialSchema(id), `get credential schema ${id}`)
   }
   else {
     const org = await agent.getOrganization()
@@ -145,21 +155,21 @@ async function initCredentialSchema() {
     if (!res?.id) {
       throw new Error(`Could not create credential schema "${credentialSchema.name}" in organisation ${org.id}.`)
     }
-    schema = await agent.getCredentialSchema(res.id)
+    schema = check(await agent.getCredentialSchema(res.id), `get credential schema ${res.id}`)
   }
   return schema
 }
 
 async function initVerificationSchema() {
-  const list = await agent.getVerificationSchemas({
+  const list = check(await agent.getVerificationSchemas({
     name: agent.schemas.credential.name,
     sort: 'createdDate',
     sortDirection: 'DESC'
-  })
+  }), 'list verification schemas')
   const pid = list?.values?.at(0)?.id // use the first returned
   let schema = {}
   if (pid) {
-    schema = await agent.getVerificationSchema(pid)
+    schema = check(await agent.getVerificationSchema(pid), `get verification schema ${pid}`)
   }
   else {
     const cs = agent.schemas.credential
@@ -180,7 +190,7 @@ async function initVerificationSchema() {
         required: true
       })
     })
-    schema = await agent.createVerificationSchema(proofSchema)
+    schema = check(await agent.createVerificationSchema(proofSchema), 'create verification schema')
   }
   return schema
 }
