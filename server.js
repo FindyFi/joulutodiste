@@ -1,71 +1,102 @@
-import  express from "express";
+import express from "express";
 import { agent } from './agent.js'
-
-const VALIDITY_MS = 365 * 24 * 60 * 60 * 1000 // credential validity time in milliseconds
 
 const config = {
   "server_port": process.env.JOULU_SERVER_PORT || 9627
 }
 
+const ISSUE_PROTOCOLS = ['OPENID4VCI_FINAL1']
+const VERIFY_PROTOCOLS = ['OPENID4VP_FINAL1']
+const MAX_NAME_LENGTH = 100
+
 const app = express();
-app.use(express.json())
+app.disable('x-powered-by')
+app.use(express.json({ limit: '10kb' }))
 app.use(express.static('public'))
 
+const isName = value => typeof value === 'string' && value.trim() !== '' && value.length <= MAX_NAME_LENGTH
+
 app.post('/issue', async (req, res) => {
-  if (!req.body.Etunimi || !req.body.Sukunimi) {
-    res.status(400).json({ error: 'Missing required claim values' })
-    return false
+  const { Etunimi, Sukunimi, Kiltti, protocol = ISSUE_PROTOCOLS[0] } = req.body ?? {}
+  if (!isName(Etunimi) || !isName(Sukunimi)) {
+    return res.status(400).json({ error: 'Missing or invalid claim values' })
+  }
+  if (!ISSUE_PROTOCOLS.includes(protocol)) {
+    return res.status(400).json({ error: 'Unsupported protocol' })
+  }
+  const values = {
+    Etunimi: Etunimi.trim(),
+    Sukunimi: Sukunimi.trim(),
+    // the form sends a boolean, query strings and older clients a string
+    Kiltti: String(Kiltti === true || Kiltti === 'true')
   }
   const credentialParams = {
     credentialSchemaId: agent.schemas.credential.id,
     issuer: agent.issuer.id,
     issuerKey: agent.issuer.keyId,
-    protocol: req.body.protocol || 'OPENID4VCI_FINAL1',
-    claimValues: []
-  }
-  agent.schemas.credential.claims.forEach(claim => {
-    let value = req.body[claim.key]
-    if (claim.key === 'Kiltti') {
-      // the page sends a JSON boolean, other callers may send a string; Core wants a string
-      value = String(value) === 'true' ? "true" : "false"
-    }
-    credentialParams.claimValues.push({
+    protocol,
+    claimValues: agent.schemas.credential.claims.map(claim => ({
       claimId: claim.id,
-      value: value,
-      path: `${claim.key}`
-    })
-  })
-  const offer = await agent.issueCredential(credentialParams)
-  if (offer) {
-    res.json(offer)
-    return true
+      value: values[claim.key],
+      path: claim.key
+    }))
+  }
+  try {
+    const offer = await agent.issueCredential(credentialParams)
+    if (offer?.url) {
+      return res.json({ url: offer.url, id: offer.id })
+    }
+  }
+  catch (error) {
+    console.error('Issuing failed:', error.message)
   }
   res.status(500).json({ error: 'Failed to create credential offer' })
 })
 
 app.post('/verify', async (req, res) => {
+  const { protocol = VERIFY_PROTOCOLS[0] } = req.body ?? {}
+  if (!VERIFY_PROTOCOLS.includes(protocol)) {
+    return res.status(400).json({ error: 'Unsupported protocol' })
+  }
   const proofParams = {
     proofSchemaId: agent.schemas.proof.id,
     verifier: agent.verifier.id,
-    protocol: req.body.protocol || 'OPENID4VP_FINAL1',
+    protocol,
     transport: ['HTTP'],
     clientIdScheme: 'did'
   }
-  const request = await agent.requestCredential(proofParams)
-  if (request) {
-    res.json(request)
-    return true
+  try {
+    const request = await agent.requestCredential(proofParams)
+    if (request?.url) {
+      return res.json({ url: request.url, id: request.id })
+    }
+  }
+  catch (error) {
+    console.error('Proof request failed:', error.message)
   }
   res.status(500).json({ error: 'Failed to create credential request' })
 })
 
 app.get('/status/:id', async (req, res) => {
-  const status = await agent.getStatus(req.params.id)
-  if (status) {
-    res.json(status)
-    return true
+  try {
+    const status = await agent.getStatus(req.params.id)
+    if (status) {
+      return res.json(status)
+    }
   }
-  res.status(500).json({ error: `Failed to check status for ${req.params.id}` })
+  catch (error) {
+    console.error('Status check failed:', error.message)
+  }
+  res.status(500).json({ error: 'Failed to check status' })
+})
+
+// JSON errors without stack traces, e.g. for malformed request bodies
+app.use((error, req, res, next) => {
+  const status = error.status || error.statusCode || 500
+  if (status >= 500) {
+    console.error(error)
+  }
+  res.status(status).json({ error: status < 500 ? 'Bad request' : 'Internal server error' })
 })
 
 app.listen(config.server_port, () => {

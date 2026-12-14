@@ -3,170 +3,220 @@
     <head>
         <meta charset="utf-8">
         <title>Pukin tarkastussovellus</title>
-        <meta name="description" content="Pnko lapsi ollut kiltti?">
+        <meta name="description" content="Onko lapsi ollut kiltti?">
         <meta name="author" content="Findynet">
         <link rel="stylesheet" href="styles.css">
         <link rel="icon" href="favicon.png">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <meta name="mobile-web-app-capable" content="yes">
-        <meta name="HandheldFriendly" content="True">
-        <meta name="MobileOptimized" content="width">
-        <meta name="theme-color" content="#0d0342">
+        <meta name="theme-color" content="#1f2452">
         <meta property="og:type" content="website">
         <meta property="og:title" content="Pukin tarkastussovellus">
         <meta property="og:url" content="https://joulu.todiste.fi/pukki.html">
         <meta property="og:image" content="https://joulu.todiste.fi/favicon.png">
         <meta property="og:description" content="Tarkasta, onko lapsi ollut kiltti.">
         <script src="qrcode.min.js"></script>
-        <script src="https://unpkg.com/translate-element/translate-element.js"></script>
+        <script src="https://unpkg.com/translate-element@4.0.0/translate-element.js"></script>
     </head>
     <body>
+        <div class="tausta" aria-hidden="true"></div>
+        <div class="kimallukset" aria-hidden="true"></div>
+        <div class="lumisade" aria-hidden="true"></div>
+
         <translate-element src="./translations.json"></translate-element>
-        <div id="laatikko">
-            <img class="logo" src="favicon.png" alt="Findynet">
-            <div id="qrcode"></div>
-        </div>
+
         <h1 lang="fi">Pukin tarkastussovellus</h1>
-        <div id="ohje">
-            <p lang="fi">Pyydä lasta esittämään kiltteystodisteensa. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.</p>
-        </div>
-        <form id="form">
-            <input type="hidden" name="protocol" id="protocol" value="OPENID4VP_FINAL1">
-            <button type="button" id="muodosta"><span lang="fi">Muodosta todistepyyntö</span></button>
-        </form>
+
+        <main class="paneeli">
+            <div id="ohje" aria-live="polite">
+                <p lang="fi">Pyydä lasta esittämään kiltteystodisteensa. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.</p>
+            </div>
+            <form id="form">
+                <input type="hidden" name="protocol" id="protocol" value="OPENID4VP_FINAL1">
+                <button type="submit" id="muodosta"><span lang="fi">Muodosta todistepyyntö</span></button>
+            </form>
+            <div id="laatikko">
+                <div class="lahja">
+                    <img class="kuva kiinni" src="box-closed.webp" width="840" height="681" alt="Findynet">
+                    <img class="kuva auki" src="box-opened.webp" width="840" height="681" alt="" aria-hidden="true">
+                    <div id="qrcode"></div>
+                    <img class="kuva etu" src="box-opened.webp" width="840" height="681" alt="" aria-hidden="true">
+                </div>
+            </div>
+        </main>
+
         <footer>
             <p lang="fi">Hauskaa joulua ja rauhallista uutta vuotta!</p>
         </footer>
+
         <script>
-            STAR_COUNT = Math.floor((Math.random() * 10) + 5)
-            var qrcode = new QRCode("qrcode", { width: 256, height: 256 });
+            const POLL_MS = 3000
+            const MAX_POLLS = 200 // stop polling after 10 minutes
+
+            const qrcode = new QRCode("qrcode", { width: 256, height: 256 })
 
             const f = document.getElementById('form')
             const o = document.getElementById('ohje')
-            const instructions = o.innerHTML
             const l = document.getElementById('laatikko')
+            const button = document.getElementById('muodosta')
+            const instructions = o.innerHTML
+            const errorMessage = '<p lang="fi">Oho! Jotain meni pieleen...</p>'
             let currentId = null
             let interval = null
+            let polls = 0
 
-            const query = new URLSearchParams(window.location.search);
-            query.forEach((value, key) => {
-                const element = document.querySelector(`[name="${key}"]`)
+            new URLSearchParams(window.location.search).forEach((value, key) => {
+                const element = f.querySelector(`[name="${CSS.escape(key)}"]`)
                 if (element) {
                     element.value = value
                 }
             })
-            document.getElementById('muodosta').addEventListener('click', async () => {
-                const verifyUrl = '/verify'
-                const verifyParams = {
-                    method: 'POST',
-                    headers: {
-                        'Accept': 'application/json',
-                        'Content-Type': 'application/json'
-                    },
-                    // body: new URLSearchParams(new FormData(f))
-                    // body: new FormData(f)
-                    body: JSON.stringify({
-                        protocol: document.getElementById('protocol').value
+
+            f.addEventListener('submit', async event => {
+                event.preventDefault()
+                if (button.getAttribute('aria-busy') === 'true') return
+                button.setAttribute('aria-busy', 'true')
+                let respJson = {}
+                try {
+                    const response = await fetch('/verify', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ protocol: f.protocol.value })
                     })
+                    respJson = await response.json()
                 }
-                const response = await fetch(verifyUrl,  verifyParams)
-                const respJson = await response.json()
+                catch (error) {
+                    console.error('Proof request failed', error)
+                }
+                finally {
+                    button.removeAttribute('aria-busy')
+                }
                 if (!respJson.url || !respJson.id) {
-                    o.innerHTML = '<p lang="fi">Oho! Jotain meni pieleen...</p>'
+                    o.innerHTML = errorMessage + instructions
+                    return
                 }
-                else {
-                    currentId = respJson.id
-                    qrcode.makeCode(respJson.url)
-                    l.classList.toggle('avattu')
-                    const back = document.createElement('a')
-                    back.lang = 'fi'
-                    back.textContent = "Palaa"
-                    back.className = 'back'
-                    back.onclick = () => { 
-                        l.classList.toggle('avattu')
-                        f.style.display = 'block'
-                        o.innerHTML = instructions
-                    }
-                    const status = document.createElement('p')
-                    status.id = 'status'
-                    status.textContent = '.'
-                    o.innerHTML = '<p lang="fi">Skannaa QR-koodi lompakkosovelluksella.</p>'
-                    o.appendChild(status)
-                    o.appendChild(back)
-                    const qrDiv = document.getElementById('qrcode')
-                    const img = qrDiv.querySelector('img')
-                    if (img) {
-                        const a = document.createElement('a')
-                        a.href = respJson.url
-                        qrDiv.appendChild(a)
-                        a.appendChild(img)
-                    }
-                    f.style.display = 'none'
-                    interval = setInterval(checkStatus, 3000)
-                }
+                showRequest(respJson)
             })
-/*
-            let stars = 0
-            while (stars < STAR_COUNT) {
-                const img = document.createElement('img')
-                img.src = './star.svg'
-                img.className = 'star'
-                img.style.opacity = 0
-                img.style.left = Math.floor((Math.random() * 80) + 10) + '%'
-                img.style.top = Math.floor((Math.random() * 50) + 10) + '%'
-                img.style.animationDelay = Math.floor(Math.random() * STAR_COUNT * 2 * 1000) + 'ms'
-                document.body.appendChild(img)
-                stars++
-            }
-*/
-            async function checkStatus() {
-                const s = document.getElementById('status')
-                const resp = await fetch(`/status/${encodeURIComponent(currentId)}`)
-                if (!resp.ok) {
-                    clearInterval(interval)
-                    o.innerHTML = '<p lang="fi">Oho! Jotain meni pieleen...</p>'
-                    l.classList.remove('avattu')
-                    f.style.display = 'block'
-                    o.innerHTML = instructions
-                    console.error('Error fetching status')
-                    return
+
+            function showRequest({ url, id }) {
+                currentId = id
+                qrcode.makeCode(url)
+                const qrDiv = document.getElementById('qrcode')
+                const img = qrDiv.querySelector('img')
+                qrDiv.querySelectorAll('a').forEach(a => a.remove())
+                if (img) {
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.appendChild(img)
+                    qrDiv.appendChild(a)
                 }
-                const status = await resp.json()
-                if (status.state == 'ACCEPTED') {
-                    clearInterval(interval)
-                    const claims = status.proofInputs?.at(0)?.claims
-                    if (!claims) {
-                        s.innerHTML = '<p lang="fi">Oho! Jotain meni pieleen...</p>'
-                        console.error('No claims in accepted proof')
-                        return
-                    }
-                    const values = {}
-                    claims.forEach(claim => {
-                        values[claim.path] = claim.value
-                    })
-                    s.innerHTML = '<p>' + escapeHtml(values.Etunimi) + " " + escapeHtml(values.Sukunimi) + 
-                        ' <span lang="fi">on ollut kiltti</span>: ' +
-                        '<strong lang="fi">' + (values.Kiltti === "true" ? 'Kyllä' : 'Ei') + '!</strong></p>'
-                    return
-                }
-                if (status.state == 'REJECTED') {
-                    clearInterval(interval)
-                    o.textContent = "Lapsi ei halunnutkaan näyttää todistetta..."
-                    return
-                }
-                if (status.state == 'PENDING') {
-                    s.textContent += "."
-                    return
-                }
-                console.log('Status response:', status)
+                l.classList.add('avattu')
+                f.hidden = true
+                o.innerHTML = '<p lang="fi">Skannaa QR-koodi lompakkosovelluksella.</p>'
+                const status = document.createElement('p')
+                status.id = 'status'
+                status.textContent = '.'
+                o.appendChild(status)
+                o.appendChild(backLink())
+                stopPolling()
+                polls = 0
+                interval = setInterval(checkStatus, POLL_MS)
             }
 
-            const escapeHtml = str => {
-                return str
-                    .replaceAll("&", "&amp;")
-                    .replaceAll("<", "&lt;")
-                    .replaceAll(">", "&gt;")
-            };
+            function backLink() {
+                const back = document.createElement('a')
+                back.lang = 'fi'
+                back.href = '#'
+                back.className = 'back'
+                back.textContent = 'Palaa'
+                back.addEventListener('click', event => {
+                    event.preventDefault()
+                    reset()
+                })
+                return back
+            }
+
+            function reset(message = '') {
+                stopPolling()
+                currentId = null
+                l.classList.remove('avattu')
+                f.hidden = false
+                o.innerHTML = message + instructions
+            }
+
+            function stopPolling() {
+                clearInterval(interval)
+                interval = null
+            }
+
+            // a claim value is a string, or an array of nested claims
+            function claimValues(claims = [], values = {}) {
+                for (const claim of claims) {
+                    if (Array.isArray(claim.value)) {
+                        claimValues(claim.value, values)
+                    } else {
+                        values[claim.path] = claim.value
+                    }
+                }
+                return values
+            }
+
+            async function checkStatus() {
+                const id = currentId
+                if (++polls > MAX_POLLS) {
+                    reset()
+                    return
+                }
+                let status
+                try {
+                    const resp = await fetch(`/status/${encodeURIComponent(id)}`)
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+                    status = await resp.json()
+                }
+                catch (error) {
+                    console.error('Error fetching status', error)
+                    reset(errorMessage)
+                    return
+                }
+                if (id !== currentId) return // the request was replaced or cancelled meanwhile
+                const s = document.getElementById('status')
+                if (status.state === 'ACCEPTED') {
+                    stopPolling()
+                    l.classList.remove('avattu') // wrap the gift again, the code is used
+                    const values = claimValues(status.proofInputs?.at(0)?.claims)
+                    if (!Object.keys(values).length) {
+                        console.error('No claims in accepted proof')
+                        s.innerHTML = errorMessage
+                        return
+                    }
+                    const name = document.createTextNode(`${values.Etunimi ?? ''} ${values.Sukunimi ?? ''} `)
+                    const text = document.createElement('span')
+                    text.lang = 'fi'
+                    text.textContent = 'on ollut kiltti'
+                    const answer = document.createElement('strong')
+                    answer.lang = 'fi'
+                    answer.textContent = values.Kiltti === 'true' ? 'Kyllä!' : 'Ei!'
+                    s.replaceChildren(name, text, document.createTextNode(': '), answer)
+                    return
+                }
+                if (status.state === 'REJECTED') {
+                    stopPolling()
+                    s.innerHTML = '<span lang="fi">Lapsi ei halunnutkaan näyttää todistetta...</span>'
+                    return
+                }
+                if (status.state === 'PENDING' || status.state === 'REQUESTED' || status.state === 'CREATED') {
+                    s.textContent = '.'.repeat((polls % 5) + 1)
+                    return
+                }
+                // ERROR, RETRACTED, INTERACTION_EXPIRED
+                stopPolling()
+                console.log('Proof request ended:', status.state)
+                s.innerHTML = errorMessage
+            }
         </script>
+        <script src="kimallukset.js"></script>
     </body>
 </html>
