@@ -1,6 +1,10 @@
 
 import { Agent } from 'credential-agent-procivis'
-import credentialSchema from './credentialschema.json' with { type: "json" }
+import procivisSchema from './credentialschema.json' with { type: "json" }
+import { verifierSchema } from './oid4vci.js'
+
+// Credentials issued through oid4vci-issuer have their own type to verify
+const credentialSchema = process.env.JOULU_ISSUE_VIA === 'oid4vci' ? verifierSchema(procivisSchema) : procivisSchema
 
 const config = {
     "api_base": process.env.JOULU_API_BASE || 'https://procivis.staging.findy.fi/api',
@@ -134,6 +138,7 @@ async function initDID(url) {
 async function initCredentialSchema() {
   const searchParams = {
     name: credentialSchema.name,
+    "exact[]": 'name', // the default matches the start of the name
     "formats[]": credentialSchema.formats[0].format,
     sort: 'createdDate',
     sortDirection: 'DESC'
@@ -163,6 +168,7 @@ async function initCredentialSchema() {
 async function initVerificationSchema() {
   const list = check(await agent.getVerificationSchemas({
     name: agent.schemas.credential.name,
+    "exact[]": 'name',
     sort: 'createdDate',
     sortDirection: 'DESC'
   }), 'list verification schemas')

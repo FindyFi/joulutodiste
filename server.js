@@ -1,10 +1,15 @@
 import express from "express";
 import { agent } from './agent.js'
+import { createOffer } from './oid4vci.js'
 
 const config = {
   "server_port": process.env.JOULU_SERVER_PORT || 9627
 }
 
+const ISSUE_VIA = process.env.JOULU_ISSUE_VIA || 'procivis'
+if (!['procivis', 'oid4vci'].includes(ISSUE_VIA)) {
+  throw new Error(`JOULU_ISSUE_VIA must be "procivis" or "oid4vci", not "${ISSUE_VIA}"`)
+}
 const ISSUE_PROTOCOLS = ['OPENID4VCI_FINAL1']
 const VERIFY_PROTOCOLS = ['OPENID4VP_FINAL1']
 const MAX_NAME_LENGTH = 100
@@ -29,6 +34,19 @@ app.post('/issue', async (req, res) => {
     Sukunimi: Sukunimi.trim(),
     // the form sends a boolean, query strings and older clients a string
     Kiltti: String(Kiltti === true || Kiltti === 'true')
+  }
+  if (ISSUE_VIA === 'oid4vci') {
+    try {
+      return res.json(await createOffer({
+        etunimi: values.Etunimi,
+        sukunimi: values.Sukunimi,
+        kiltti: values.Kiltti === 'true'
+      }))
+    }
+    catch (error) {
+      console.error('Issuing failed:', error.message)
+      return res.status(500).json({ error: 'Failed to create credential offer' })
+    }
   }
   const credentialParams = {
     credentialSchemaId: agent.schemas.credential.id,

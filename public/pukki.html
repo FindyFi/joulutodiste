@@ -198,7 +198,7 @@
                     text.textContent = 'on ollut kiltti'
                     const answer = document.createElement('strong')
                     answer.lang = 'fi'
-                    answer.textContent = values.Kiltti === 'true' ? 'Kyllä!' : 'Ei!'
+                    answer.textContent = String(values.Kiltti) === 'true' ? 'Kyllä!' : 'Ei!'
                     s.replaceChildren(name, text, document.createTextNode(': '), answer)
                     return
                 }
