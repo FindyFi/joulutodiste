@@ -6,7 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "update-design": "node update-design.js"
   },
   "dependencies": {
     "credential-agent-procivis": "^0.1.0",
