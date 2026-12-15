@@ -35,7 +35,6 @@
             </div>
             <div id="avain"></div>
             <form id="form">
-                <input type="hidden" name="protocol" id="protocol" value="OPENID4VCI_FINAL1">
                 <label for="Etunimi" lang="fi">Etunimi:</label>
                 <input type="text" name="Etunimi" id="Etunimi" autocomplete="given-name" maxlength="100" required>
                 <label for="Sukunimi" lang="fi">Sukunimi:</label>
@@ -94,8 +93,7 @@
                         body: JSON.stringify({
                             Etunimi: f.Etunimi.value,
                             Sukunimi: f.Sukunimi.value,
-                            Kiltti: f.Kiltti.checked,
-                            protocol: f.protocol.value
+                            Kiltti: f.Kiltti.checked
                         })
                     })
                     respJson = await response.json()
@@ -106,11 +104,11 @@
                 finally {
                     button.removeAttribute('aria-busy')
                 }
-                if (!respJson.url) {
+                if (!respJson.offerUri) {
                     o.innerHTML = errorMessage + instructions
                     return
                 }
-                showOffer(respJson.url)
+                showOffer(respJson.offerUri)
             })
 
             function showOffer(url) {

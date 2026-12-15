@@ -118,5 +118,10 @@
     "en": "The child did not want to show the credential after all...",
     "de": "Das Kind wollte den Nachweis doch nicht zeigen...",
     "sv": "Barnet ville ändå inte visa intyget..."
+  },
+  "Tätä todistetta ei voitu hyväksyä.": {
+    "en": "This credential could not be accepted.",
+    "de": "Dieser Nachweis konnte nicht akzeptiert werden.",
+    "sv": "Intyget kunde inte godkännas."
   }
 }

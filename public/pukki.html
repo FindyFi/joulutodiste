@@ -12,8 +12,8 @@
         <meta name="theme-color" content="#1f2452">
         <meta property="og:type" content="website">
         <meta property="og:title" content="Pukin tarkastussovellus">
-        <meta property="og:url" content="https://joulu.todiste.fi/pukki.html">
-        <meta property="og:image" content="https://joulu.todiste.fi/favicon.png">
+        <meta property="og:url" content="https://pukki.joulu.todiste.fi/">
+        <meta property="og:image" content="https://pukki.joulu.todiste.fi/favicon.png">
         <meta property="og:description" content="Tarkasta, onko lapsi ollut kiltti.">
         <script src="qrcode.min.js"></script>
         <script src="https://unpkg.com/translate-element@4.0.0/translate-element.js"></script>
@@ -32,7 +32,6 @@
                 <p lang="fi">Pyydä lasta esittämään kiltteystodisteensa. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.</p>
             </div>
             <form id="form">
-                <input type="hidden" name="protocol" id="protocol" value="OPENID4VP_FINAL1">
                 <button type="submit" id="muodosta"><span lang="fi">Muodosta todistepyyntö</span></button>
             </form>
             <div id="laatikko">
@@ -80,11 +79,7 @@
                 try {
                     const response = await fetch('/verify', {
                         method: 'POST',
-                        headers: {
-                            'Accept': 'application/json',
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({ protocol: f.protocol.value })
+                        headers: { 'Accept': 'application/json' }
                     })
                     respJson = await response.json()
                 }
@@ -152,18 +147,6 @@
                 interval = null
             }
 
-            // a claim value is a string, or an array of nested claims
-            function claimValues(claims = [], values = {}) {
-                for (const claim of claims) {
-                    if (Array.isArray(claim.value)) {
-                        claimValues(claim.value, values)
-                    } else {
-                        values[claim.path] = claim.value
-                    }
-                }
-                return values
-            }
-
             async function checkStatus() {
                 const id = currentId
                 if (++polls > MAX_POLLS) {
@@ -183,38 +166,33 @@
                 }
                 if (id !== currentId) return // the request was replaced or cancelled meanwhile
                 const s = document.getElementById('status')
-                if (status.state === 'ACCEPTED') {
-                    stopPolling()
+                if (status.status === 'pending') {
+                    s.textContent = '.'.repeat((polls % 5) + 1)
+                    return
+                }
+                stopPolling()
+                if (status.status === 'accepted') {
                     l.classList.remove('avattu') // wrap the gift again, the code is used
-                    const values = claimValues(status.proofInputs?.at(0)?.claims)
-                    if (!Object.keys(values).length) {
-                        console.error('No claims in accepted proof')
-                        s.innerHTML = errorMessage
-                        return
-                    }
-                    const name = document.createTextNode(`${values.Etunimi ?? ''} ${values.Sukunimi ?? ''} `)
+                    const { Etunimi, Sukunimi, Kiltti } = status.claims
+                    const name = document.createTextNode(`${Etunimi} ${Sukunimi} `)
                     const text = document.createElement('span')
                     text.lang = 'fi'
                     text.textContent = 'on ollut kiltti'
                     const answer = document.createElement('strong')
                     answer.lang = 'fi'
-                    answer.textContent = String(values.Kiltti) === 'true' ? 'Kyllä!' : 'Ei!'
+                    answer.textContent = Kiltti === true ? 'Kyllä!' : 'Ei!'
                     s.replaceChildren(name, text, document.createTextNode(': '), answer)
-                    return
                 }
-                if (status.state === 'REJECTED') {
-                    stopPolling()
+                else if (status.status === 'declined') {
                     s.innerHTML = '<span lang="fi">Lapsi ei halunnutkaan näyttää todistetta...</span>'
-                    return
                 }
-                if (status.state === 'PENDING' || status.state === 'REQUESTED' || status.state === 'CREATED') {
-                    s.textContent = '.'.repeat((polls % 5) + 1)
-                    return
+                else if (status.status === 'rejected') {
+                    s.innerHTML = '<span lang="fi">Tätä todistetta ei voitu hyväksyä.</span>'
                 }
-                // ERROR, RETRACTED, INTERACTION_EXPIRED
-                stopPolling()
-                console.log('Proof request ended:', status.state)
-                s.innerHTML = errorMessage
+                else { // error or expired
+                    console.log('Proof request ended:', status.status)
+                    s.innerHTML = errorMessage
+                }
             }
         </script>
         <script src="kimallukset.js"></script>

@@ -1,167 +1,160 @@
-// Runs the app and an oid4vci-issuer instance behind temporary public tunnels,
-// for testing with real wallets. See "Trial" in README.md.
+// Runs the issuer and the verifier at temporary public addresses, for testing
+// with real wallets:
+//
+//   npm run trial
+//
+// The addresses come from https://localhost.run, through ssh. To use others,
+// point them at ports 9637 (issuer) and 9638 (verifier) of this machine, and set
+// them as TRIAL_ISSUER_URL and TRIAL_VERIFIER_URL.
+//
+// No trust anchor knows these addresses, so the federation check is off.
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { issuerEnv } from './oid4vci.js'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-const APP_PORT = process.env.TRIAL_APP_PORT || '9637'
-const ISSUER_PORT = process.env.TRIAL_ISSUER_PORT || '4017'
-const issuerDir = resolve(process.env.OID4VCI_ISSUER_DIR || '../oid4vci-issuer')
-const useX5c = !process.argv.includes('--no-x5c')
+const ISSUER_PORT = '9637'
+const VERIFIER_PORT = '9638'
 
-if (!existsSync(`${issuerDir}/node_modules`)) {
-  console.error(`No installed oid4vci-issuer in ${issuerDir}. Clone it and run npm ci there, or set OID4VCI_ISSUER_DIR.`)
-  process.exit(1)
-}
-
-const children = []
+const temporary = mkdtempSync(join(tmpdir(), 'joulutodiste-'))
+const children = new Set()
 let stopping = false
+
 function stop(code = 0) {
   if (stopping) return
   stopping = true
   for (const child of children) child.kill()
+  rmSync(temporary, { recursive: true, force: true })
   process.exitCode = code
 }
 process.on('SIGINT', () => stop())
 process.on('SIGTERM', () => stop())
 
-function start(name, command, args, options = {}) {
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], ...options })
-  children.push(child)
+function start(name, command, args, options) {
+  const child = spawn(command, args, options)
+  children.add(child)
   child.on('error', error => {
-    console.error(`[${name}] ${error.message}`)
+    console.error(`${name}: ${error.message}`)
     stop(1)
   })
   child.on('exit', code => {
-    if (!stopping) {
-      console.error(`[${name}] stopped (${code}), ending the trial`)
+    children.delete(child)
+    if (!stopping && !child.discarded) {
+      console.error(`The ${name} stopped (${code}), ending the trial`)
       stop(1)
     }
   })
   return child
 }
 
-function show(name, child) {
+function openTunnel(name, port) {
+  const child = start(`${name} tunnel`, 'ssh', [
+    // Only what this needs: no settings, keys or known hosts of yours
+    '-F', '/dev/null', '-T',
+    '-o', 'PubkeyAuthentication=no',
+    '-o', 'IdentityAgent=none',
+    '-o', 'StrictHostKeyChecking=accept-new',
+    '-o', `UserKnownHostsFile=${join(temporary, 'known_hosts')}`,
+    '-o', 'ExitOnForwardFailure=yes',
+    '-o', 'ServerAliveInterval=30',
+    '-R', `80:localhost:${port}`,
+    'nokey@localhost.run', '--', '--output', 'json'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] })
+  return new Promise((resolve, reject) => {
+    let log = ''
+    let address
+    const timer = setTimeout(() => reject(new Error(`localhost.run gave no address for the ${name}:\n${log.slice(0, 1000)}`)), 30_000)
+    child.on('exit', () => {
+      clearTimeout(timer)
+      reject(new Error(`localhost.run refused the ${name} tunnel:\n${log.slice(0, 1000)}`))
+    })
+    const read = data => {
+      if (address) return
+      log += data // one long line: it has a QR code in it too
+      address = log.match(/"address":"([a-z0-9.-]+)"/)?.[1]
+      if (address) {
+        clearTimeout(timer)
+        resolve({ url: `https://${address}`, child })
+      }
+    }
+    child.stdout.on('data', read)
+    child.stderr.on('data', read)
+  })
+}
+
+// localhost.run sometimes gives two tunnels the same address. Then neither
+// works properly, so drop both and start over.
+async function openTunnels() {
+  for (let attempt = 1; ; attempt++) {
+    const issuer = await openTunnel('issuer', ISSUER_PORT)
+    const verifier = await openTunnel('verifier', VERIFIER_PORT)
+    if (issuer.url !== verifier.url) return [issuer.url, verifier.url]
+    if (attempt === 5) throw new Error('localhost.run keeps giving the same address twice. Try again later.')
+    console.log('Got the same address twice, asking again...')
+    for (const { child } of [issuer, verifier]) {
+      child.discarded = true
+      child.kill()
+    }
+    await new Promise(resolve => setTimeout(resolve, 5000))
+  }
+}
+
+function runService(name, script, env) {
+  const child = start(name, process.execPath, [script], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })
   for (const stream of [child.stdout, child.stderr]) {
     stream.on('data', data => process.stdout.write(String(data).replace(/^(?=.)/gm, `[${name}] `)))
   }
 }
 
-// Cloudflare sometimes refuses a new tunnel, so try a few times.
-async function openTunnel(name, port) {
-  for (let attempt = 1; !stopping; attempt++) {
-    try {
-      return await tryTunnel(name, port)
-    }
-    catch (error) {
-      if (attempt === 4 || error.code === 'ENOENT') throw error
-      if (!stopping) {
-        console.warn(`${error.message}\nTrying again...`)
-        await new Promise(resolve => setTimeout(resolve, 5000))
-      }
-    }
+async function waitFor(url) {
+  for (let i = 0; i < 20 && !stopping; i++) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => undefined)
+    if (response?.ok) return
+    await new Promise(resolve => setTimeout(resolve, 1500))
   }
-}
-
-function tryTunnel(name, port) {
-  const child = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://localhost:${port}`], {
-    stdio: ['ignore', 'ignore', 'pipe']
-  })
-  children.push(child)
-  return new Promise((resolve, reject) => {
-    let log = ''
-    let open = false
-    const timer = setTimeout(() => child.kill(), 30_000)
-    child.on('error', error => {
-      clearTimeout(timer)
-      reject(error)
-    })
-    child.on('exit', () => {
-      clearTimeout(timer)
-      if (!open) {
-        const reason = log.match(/ERR .*/g)?.at(-1) ?? 'no answer from Cloudflare'
-        reject(new Error(`The ${name} did not open: ${reason}`))
-      }
-      else if (!stopping) {
-        console.error(`The ${name} closed, ending the trial`)
-        stop(1)
-      }
-    })
-    child.stderr.on('data', data => {
-      if (open) return
-      log += data
-      const url = log.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0]
-      if (url) {
-        open = true
-        clearTimeout(timer)
-        resolve(url)
-      }
-    })
-  })
-}
-
-// A new tunnel's name takes a while to appear in DNS. Asks Cloudflare directly:
-// an early lookup through the system would cache the "not found" answer.
-async function waitForDns(url) {
-  const query = `https://cloudflare-dns.com/dns-query?type=A&name=${new URL(url).hostname}`
-  for (let i = 0; i < 45 && !stopping; i++) {
-    const answer = await fetch(query, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.timeout(5000) })
-      .then(response => response.json())
-      .catch(() => ({}))
-    if (answer.Answer?.length) return
-    await new Promise(resolve => setTimeout(resolve, 2000))
-  }
-  if (!stopping) throw new Error(`Cloudflare did not publish ${url} in DNS. Try again later, or set TRIAL_APP_URL and TRIAL_ISSUER_URL.`)
+  if (!stopping) throw new Error(`${url} does not answer`)
 }
 
 try {
-  const appUrl = process.env.TRIAL_APP_URL || await openTunnel('app tunnel', APP_PORT)
-  const issuerUrl = process.env.TRIAL_ISSUER_URL || await openTunnel('issuer tunnel', ISSUER_PORT)
+  const { TRIAL_ISSUER_URL, TRIAL_VERIFIER_URL } = process.env
+  if (Boolean(TRIAL_ISSUER_URL) !== Boolean(TRIAL_VERIFIER_URL)) {
+    throw new Error('Set both TRIAL_ISSUER_URL and TRIAL_VERIFIER_URL, or neither')
+  }
+  const [issuerUrl, verifierUrl] = TRIAL_ISSUER_URL ? [TRIAL_ISSUER_URL, TRIAL_VERIFIER_URL] : await openTunnels()
+  const env = {
+    NODE_ENV: 'development',
+    JOULU_HOST: 'localhost',
+    JOULU_ISSUER_URL: issuerUrl,
+    JOULU_VERIFIER_URL: verifierUrl,
+    JOULU_ISSUER_PORT: ISSUER_PORT,
+    JOULU_VERIFIER_PORT: VERIFIER_PORT,
+    JOULU_FEDERATION_CHECK: 'off',
+    JOULU_LOG_REQUESTS: '1',
+    // temporary keys: these addresses are gone after the trial anyway
+    JOULU_ISSUER_KEY: '',
+    JOULU_ISSUER_X5C: '',
+    JOULU_VERIFIER_KEY: ''
+  }
   if (!stopping) {
-    const token = randomUUID()
-    const { PATH, HOME } = process.env // the issuer doesn't need the Procivis credentials
-    show('issuer', start('issuer', process.execPath, ['index.js'], {
-      cwd: issuerDir,
-      env: {
-        PATH,
-        HOME,
-        ...issuerEnv({ publicUrl: appUrl }),
-        NODE_ENV: 'development',
-        DOTENV_CONFIG_PATH: '/dev/null', // ignore the checkout's own .env
-        PORT: ISSUER_PORT,
-        CREDENTIAL_ISSUER: issuerUrl,
-        SD_JWT_ISSUER: issuerUrl,
-        SD_JWT_SIGNING_KEY: 'generate',
-        SD_JWT_X5C: useX5c ? 'generate' : '',
-        COORDINATOR_TOKEN: token,
-        LOG_REQUESTS: '1'
-      }
-    }))
-    show('app', start('app', process.execPath, ['server.js'], {
-      env: {
-        ...process.env,
-        JOULU_ISSUE_VIA: 'oid4vci',
-        JOULU_OID4VCI_URL: `http://localhost:${ISSUER_PORT}`,
-        JOULU_OID4VCI_TOKEN: token,
-        JOULU_SERVER_PORT: APP_PORT
-      }
-    }))
-    console.log('Checking the public addresses...')
-    if (!process.env.TRIAL_APP_URL) await waitForDns(appUrl)
-    if (!process.env.TRIAL_ISSUER_URL) await waitForDns(issuerUrl)
-    if (!stopping) console.log(`
-Get a credential:  http://localhost:${APP_PORT}/
-Show it to Santa:  http://localhost:${APP_PORT}/pukki.html
-The same publicly: ${appUrl}/
-Issuer:            ${issuerUrl}
-x5c certificate:   ${useX5c ? 'yes' : 'no'}
-Stop with Ctrl+C.
+    runService('issuer', 'issuer.js', env)
+    runService('verifier', 'verifier.js', env)
+    await waitFor(`${issuerUrl}/.well-known/openid-credential-issuer`)
+    await waitFor(`${verifierUrl}/.well-known/did.json`)
+  }
+  if (!stopping) {
+    console.log(`
+Open these on this computer, and scan the codes with a phone:
+
+Get a credential:  http://localhost:${ISSUER_PORT}/
+Show it to Santa:  http://localhost:${VERIFIER_PORT}/
+
+Wallets use ${issuerUrl} and ${verifierUrl}.
+localhost.run is slow when it is busy: if a wallet gives up, make a new code.
+Credentials can be checked only while this is running. Stop with Ctrl+C.
 `)
   }
 }
 catch (error) {
-  console.error(error.message)
+  if (!stopping) console.error(error.message)
   stop(1)
 }

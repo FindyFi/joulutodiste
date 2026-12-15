@@ -6,12 +6,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js",
-    "update-design": "node update-design.js",
+    "start:issuer": "node issuer.js",
+    "start:verifier": "node verifier.js",
+    "keygen": "node scripts/keygen.js",
+    "test": "node --test test/*.test.js",
     "trial": "node trial.js"
   },
   "dependencies": {
-    "credential-agent-procivis": "^0.1.0",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "jose": "^6.2.18",
+    "oid4vci-issuer": "git+https://github.com/FindyFi/oid4vci-issuer.git#v0.0.9"
   }
 }
