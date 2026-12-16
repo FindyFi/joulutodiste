@@ -1,44 +1,26 @@
 <!DOCTYPE html>
 <!--
-  The images shown when a link to the service is shared, 1200x630.
-  To make them again, open this page in headless Chrome and save a screenshot:
+  The image shown when a link to either page is shared, 1200x630. No texts:
+  sharing services show the title and description next to it. Some crop the image
+  to a square (Teams does), so everything important is in the middle.
+  To make it again, open this page in headless Chrome and save a screenshot:
 
     chrome --headless --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 \
-      --virtual-time-budget=5000 --screenshot=joulu.png "file://$PWD/scripts/share-card.html"
-    sips -s format jpeg -s formatOptions 85 joulu.png --out public/cards/jako-joulu.jpg
+      --virtual-time-budget=5000 --screenshot=jako.png "file://$PWD/scripts/share-card.html"
+    sips -s format jpeg -s formatOptions 85 jako.png --out public/cards/jako.jpg
 
-  Add ?pukki to the address for Santa's page (public/cards/jako-pukki.jpg).
   Sharing services keep old images for a long time: use a new file name after a change.
 -->
 <html lang="fi">
     <head>
         <meta charset="utf-8">
         <title>Jakokuva</title>
-        <link rel="stylesheet" href="../public/styles.css">
         <style>
-            body { display: block; width: 1200px; height: 630px; min-height: 0; padding: 0; overflow: hidden; background: #dfe6f2 url(../public/background.webp) center 62% / cover no-repeat; }
-            .teksti { position: absolute; left: 64px; top: 0; width: 600px; height: 100%; display: flex; flex-direction: column; justify-content: center; font-family: "Hanken Grotesk", sans-serif; }
-            h1 { margin: 0; text-align: left; font-size: 92px; line-height: 1.04; }
-            .alaotsikko { margin-top: 28px; font-size: 36px; line-height: 1.3; font-weight: 600; text-shadow: 0 0 14px #fff, 0 0 6px #fff, 0 0 3px #fff; }
-            .osoite { margin-top: 30px; }
-            .osoite span { display: inline-block; padding: 10px 26px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 32px; font-weight: 600; }
-            .paketti { position: absolute; right: 30px; bottom: 34px; width: 540px; height: auto; filter: drop-shadow(0 18px 22px rgba(31, 36, 82, 0.35)); }
+            body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #dfe6f2 url(../public/background.webp) center 62% / cover no-repeat; }
+            img { position: absolute; left: 310px; bottom: 44px; width: 580px; filter: drop-shadow(0 18px 22px rgba(31, 36, 82, 0.35)); }
         </style>
     </head>
     <body>
-        <div class="teksti">
-            <h1 id="otsikko">Olen ollut kiltti -todiste</h1>
-            <p class="alaotsikko" id="alaotsikko">Hanki todiste lompakkoosi ja näytä se joulupukille</p>
-            <p class="osoite"><span id="osoite">joulu.todiste.fi</span></p>
-        </div>
-        <img class="paketti" id="paketti" src="../public/box-closed.webp" alt="">
-        <script>
-            if (location.search === '?pukki') {
-                document.getElementById('otsikko').textContent = 'Pukin tarkastus­sovellus'
-                document.getElementById('alaotsikko').textContent = 'Onko täällä ollut kilttejä lapsia?'
-                document.getElementById('osoite').textContent = 'pukki.joulu.todiste.fi'
-                document.getElementById('paketti').src = '../public/box-opened.webp'
-            }
-        </script>
+        <img src="../public/box-closed.webp" alt="">
     </body>
 </html>

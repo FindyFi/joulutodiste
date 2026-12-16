@@ -46,7 +46,7 @@ The free addresses are slow and sometimes drop connections. Card images may not 
 
 ### Changing the sharing image
 
-`scripts/share-card.html` is the source of the images shown when a link to either page is shared. It says how to make them again.
+`scripts/share-card.html` is the source of the image shown when a link to either page is shared. It says how to make it again.
 
 ## Deployment
 
