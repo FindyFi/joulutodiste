@@ -328,6 +328,18 @@ h1 {
   text-align: left;
 }
 
+.lompakot {
+  margin: 0.4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lompakot li {
+  display: grid;
+  grid-template-columns: 8em 5em auto;
+  justify-content: start;
+  padding: 0.2em 0;
+}
+
 #avain {
   font-size: larger;
   font-weight: bold;

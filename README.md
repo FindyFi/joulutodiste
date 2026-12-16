@@ -9,6 +9,8 @@ Demo: get an "I have been nice" credential in a wallet, and show it to Santa.
 
 The credential is an SD-JWT VC. It is issued with OpenID4VCI 1.0, using [oid4vci-issuer](https://github.com/FindyFi/oid4vci-issuer) as a library, and presented with OpenID4VP 1.0. The verification code in `src/verifier` comes from discount-eligibility-verifier.
 
+Tested with the Heidi, Hovi, Paradym, Procivis One and TOPPAN wallets. The issuer's page links to them: when you have tested another one, add it to `wallets` in `public/index.html`.
+
 ## Trust
 
 The issuer publishes an OpenID Federation Entity Configuration at `/.well-known/openid-federation`. The verifier accepts a credential only if the trust anchor, `https://findy.trustregistry.eu`, has issued an Entity Statement for its issuer, and the credential is signed with a key from that chain.

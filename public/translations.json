@@ -59,10 +59,10 @@
     "de": "Scanne den QR-Code mit deiner Wallet-App.",
     "sv": "Skanna QR-koden med din plånboksapp."
   },
-  "Lataa Procivis One -lompakko:": {
-    "en": "Download the Procivis One wallet:",
-    "de": "Lade die Procivis One Wallet herunter:",
-    "sv": "Ladda ner Procivis One plånbok:"
+  "Tarvitsetko lompakkosovelluksen? Ainakin nämä toimivat:": {
+    "en": "Need a wallet app? These are known to work:",
+    "de": "Brauchst du eine Wallet-App? Diese funktionieren:",
+    "sv": "Behöver du en plånboksapp? De här fungerar:"
   },
   "Kurkkaa joulupukin tarkastussovellus": {
     "en": "Check out Santa's verification app",

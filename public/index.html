@@ -67,6 +67,18 @@
             const instructions = o.innerHTML
             const errorMessage = '<p lang="fi">Pahoittelut, mutta todisteen muodostus ei onnistunut. Vastasitko varmasti rehellisesti?</p>'
 
+            // wallets that have been tested with this service: name, Google Play id, App Store id
+            const wallets = [
+                ['Heidi', 'ch.ubique.heidi.android', '6741428702'],
+                ['Hovi', 'droidwallet.hovi.id', '6736700908'],
+                ['Paradym', 'id.paradym.wallet', '6449846111'],
+                ['Procivis One', 'ch.procivis.one.wallet.trial', '6480111491'],
+                ['TOPPAN', 'com.toppansecurity.walletapp', '6754371637']
+            ]
+            const walletRow = ([name, android, ios]) => `<li><span>${name}</span>` +
+                `<a target="_blank" rel="noopener" aria-label="${name}, Android" href="https://play.google.com/store/apps/details?id=${android}">Android</a>` +
+                `<a target="_blank" rel="noopener" aria-label="${name}, iOS" href="https://apps.apple.com/app/id${ios}">iOS</a></li>`
+
             // prefill the form from the query string, e.g. ?Etunimi=Matti&Kiltti=true
             new URLSearchParams(window.location.search).forEach((value, key) => {
                 const element = f.querySelector(`[name="${CSS.escape(key)}"]`)
@@ -126,10 +138,8 @@
                 l.classList.add('avattu')
                 f.hidden = true
                 o.innerHTML = '<p lang="fi">Skannaa QR-koodi lompakkosovelluksella.</p>' +
-                    '<p lang="fi">Lataa Procivis One -lompakko:</p>' +
-                    '<p><a target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=ch.procivis.one.wallet.trial">Android</a>' +
-                    ' | ' +
-                    '<a target="_blank" rel="noopener" href="https://apps.apple.com/us/app/procivis-one-wallet/id6480111491">iOS</a></p>'
+                    '<p lang="fi">Tarvitsetko lompakkosovelluksen? Ainakin nämä toimivat:</p>' +
+                    `<ul class="lompakot">${wallets.map(walletRow).join('')}</ul>`
                 const pukki = document.createElement('a')
                 pukki.lang = 'fi'
                 pukki.href = '/pukki.html'
