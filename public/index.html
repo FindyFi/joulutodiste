@@ -130,6 +130,16 @@
                 showOffer(respJson.offerUri)
             })
 
+            // Listen on the container: translate-element shows a copy of the link in
+            // other languages, and copies don't have the link's own listeners.
+            o.addEventListener('click', event => {
+                if (!event.target.closest('a.back')) return
+                event.preventDefault()
+                l.classList.remove('avattu')
+                f.hidden = false
+                o.innerHTML = instructions
+            })
+
             function showOffer(url) {
                 qrcode.makeCode(url)
                 const qrDiv = document.getElementById('qrcode')
@@ -156,14 +166,8 @@
                 const back = document.createElement('a')
                 back.lang = 'fi'
                 back.href = '#'
-                back.className = 'block'
+                back.className = 'back'
                 back.textContent = 'Palaa'
-                back.addEventListener('click', event => {
-                    event.preventDefault()
-                    l.classList.remove('avattu')
-                    f.hidden = false
-                    o.innerHTML = instructions
-                })
                 o.appendChild(back)
                 l.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }

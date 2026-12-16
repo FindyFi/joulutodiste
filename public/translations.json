@@ -90,9 +90,9 @@
     "sv": "Jultomtens verifieringsapp"
   },
   "Pyydä lasta esittämään kiltteystodisteensa. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.": {
-    "en": "Ask the child to present their nice credential. Create a new credential request for each child using the button below.",
-    "de": "Bitten Sie das Kind, seinen braven Nachweis vorzulegen. Erstellen Sie für jedes Kind eine neue Nachweisanfrage mit der Schaltfläche unten.",
-    "sv": "Be barnet att visa sitt snälla intyg. Skapa en ny intygsförfrågan för varje barn med knappen nedan."
+    "en": "Ask the child to present their <a href=\"/index.html?lang=en\">nice credential</a>. Create a new credential request for each child using the button below.",
+    "de": "Bitten Sie das Kind, seinen <a href=\"/index.html?lang=de\">braven Nachweis</a> vorzulegen. Erstellen Sie für jedes Kind eine neue Nachweisanfrage mit der Schaltfläche unten.",
+    "sv": "Be barnet att visa sitt <a href=\"/index.html?lang=sv\">snälla intyg</a>. Skapa en ny intygsförfrågan för varje barn med knappen nedan."
   },
   "Muodosta todistepyyntö": {
     "en": "Create Credential Request",

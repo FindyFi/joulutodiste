@@ -177,3 +177,14 @@ test('both pages have a sharing image of the size they promise', async t => {
     assert.deepEqual([tag('og:image:width'), tag('og:image:height')], ['1200', '630'])
   }
 })
+
+test('the pages link to each other and keep the language', async t => {
+  const { fetch } = await setUp(t)
+  for (const [from, path, to] of [[ISSUER, '/pukki.html', VERIFIER], [VERIFIER, '/index.html', ISSUER]]) {
+    assert.match(await (await fetch(`${from}/`)).text(), new RegExp(path))
+    for (const search of ['', '?lang=sv']) {
+      const response = await fetch(`${from}${path}${search}`, { redirect: 'manual' })
+      assert.equal(response.headers.get('location'), `${to}/${search}`)
+    }
+  }
+})

@@ -36,7 +36,7 @@
 
         <main class="paneeli">
             <div id="ohje" aria-live="polite">
-                <p lang="fi">Pyydä lasta esittämään kiltteystodisteensa. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.</p>
+                <p lang="fi">Pyydä lasta esittämään <a href="/index.html">kiltteystodisteensa</a>. Luo jokaista lasta varten uusi todistepyyntö alla olevalla painikkeella.</p>
             </div>
             <form id="form">
                 <button type="submit" id="muodosta"><span lang="fi">Muodosta todistepyyntö</span></button>
@@ -128,16 +128,20 @@
                 interval = setInterval(checkStatus, POLL_MS)
             }
 
+            // Listen on the container: translate-element shows a copy of the link in
+            // other languages, and copies don't have the link's own listeners.
+            o.addEventListener('click', event => {
+                if (!event.target.closest('a.back')) return
+                event.preventDefault()
+                reset()
+            })
+
             function backLink() {
                 const back = document.createElement('a')
                 back.lang = 'fi'
                 back.href = '#'
                 back.className = 'back'
                 back.textContent = 'Palaa'
-                back.addEventListener('click', event => {
-                    event.preventDefault()
-                    reset()
-                })
                 return back
             }
 

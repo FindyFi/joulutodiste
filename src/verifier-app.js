@@ -77,7 +77,10 @@ export async function createVerifierApp({ issuerUrl, verifierUrl, trustAnchor, k
   })
 
   app.get('/', (req, res) => res.sendFile('pukki.html', { root: publicDir }))
-  app.get('/index.html', (req, res) => res.redirect(`${issuerUrl}/`))
+  // The issuer's page is elsewhere: the link to it here works at any address
+  app.get('/index.html', (req, res) => {
+    res.redirect(`${issuerUrl}/${new URL(req.url, issuerUrl).search}`)
+  })
   app.use(express.static(publicDir, { index: false }))
   app.use(jsonErrors)
   return app
