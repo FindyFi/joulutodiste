@@ -159,3 +159,21 @@ test('the published type metadata has not changed', () => {
   const file = readFileSync(new URL('../public/credentials/v1/Joulutodiste.json', import.meta.url))
   assert.equal(createHash('sha256').update(file).digest('base64'), 'Y/Wf4DgS/7ZKI7df4694NynCWnqbvOfBU6sN/p21WdY=')
 })
+
+test('both pages have a sharing image of the size they promise', async t => {
+  const { fetch } = await setUp(t)
+  for (const [origin, live] of [[ISSUER, 'https://joulu.todiste.fi'], [VERIFIER, 'https://pukki.joulu.todiste.fi']]) {
+    const html = await (await fetch(`${origin}/`)).text()
+    const tag = name => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1]
+    assert.equal(tag('og:url'), `${live}/`)
+    assert.equal(tag('twitter:card'), 'summary_large_image')
+    const image = tag('og:image')
+    assert.ok(image.startsWith(`${live}/`), 'sharing services need the full address')
+    const response = await fetch(image.replace(live, origin))
+    assert.equal(response.headers.get('content-type'), 'image/jpeg')
+    const jpeg = Buffer.from(await response.arrayBuffer())
+    const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0])) // start of frame: height at +5, width at +7
+    assert.deepEqual([jpeg.readUInt16BE(frame + 7), jpeg.readUInt16BE(frame + 5)], [1200, 630])
+    assert.deepEqual([tag('og:image:width'), tag('og:image:height')], ['1200', '630'])
+  }
+})

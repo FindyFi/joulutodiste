@@ -15,7 +15,7 @@ Tested with the Heidi, Hovi, Paradym, Procivis One and TOPPAN wallets. The issue
 
 The issuer publishes an OpenID Federation Entity Configuration at `/.well-known/openid-federation`. The verifier accepts a credential only if the trust anchor, `https://findy.trustregistry.eu`, has issued an Entity Statement for its issuer, and the credential is signed with a key from that chain.
 
-Until `https://joulu.todiste.fi` is registered at the trust anchor, Santa's page rejects every credential. Register it again if `JOULU_ISSUER_KEY` changes.
+Until `https://joulu.todiste.fi` is registered at the trust anchor, Santa's page rejects every credential. The identifier must match exactly, so register it without a slash at the end. Register it again if `JOULU_ISSUER_KEY` changes.
 
 `JOULU_FEDERATION_CHECK=off` makes the verifier accept credentials from any issuer. Use it only for testing.
 
@@ -43,6 +43,10 @@ The free addresses are slow and sometimes drop connections. Card images may not 
 ### Changing the credential
 
 `public/credentials/v1/Joulutodiste.json` defines the claims, their labels and the look of the card. Issued credentials contain a hash of this file, so don't edit it once v1 is in use: add a v2. A test fails if the file changes.
+
+### Changing the sharing image
+
+`scripts/share-card.html` is the source of the images shown when a link to either page is shared. It says how to make them again.
 
 ## Deployment
 
@@ -76,7 +80,7 @@ The server runs the services with pm2 behind nginx. Settings and keys are in `.e
    pm2 save
    ```
 
-5. Register `https://joulu.todiste.fi` at the trust anchor.
+5. Register `https://joulu.todiste.fi` at the trust anchor, without a slash at the end.
 
 ### Replacing the Procivis version
 
