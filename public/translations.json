@@ -59,6 +59,11 @@
     "de": "Scanne den QR-Code mit deiner Wallet-App.",
     "sv": "Skanna QR-koden med din plånboksapp."
   },
+  "Avaa lompakkosovelluksessa": {
+    "en": "Open in a wallet app",
+    "de": "In einer Wallet-App öffnen",
+    "sv": "Öppna i en plånboksapp"
+  },
   "Tarvitsetko lompakkosovelluksen? Ainakin nämä toimivat:": {
     "en": "Need a wallet app? These are known to work:",
     "de": "Brauchst du eine Wallet-App? Diese funktionieren:",

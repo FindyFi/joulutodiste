@@ -58,6 +58,7 @@
                     <img class="kuva etu" src="box-opened.webp" width="840" height="681" alt="" aria-hidden="true">
                 </div>
             </div>
+            <a id="avaa"><span lang="fi">Avaa lompakkosovelluksessa</span></a>
         </main>
 
         <footer>
@@ -71,6 +72,7 @@
             const o = document.getElementById('ohje')
             const l = document.getElementById('laatikko')
             const button = document.getElementById('lataa')
+            const walletLink = document.getElementById('avaa')
             const instructions = o.innerHTML
             const errorMessage = '<p lang="fi">Pahoittelut, mutta todisteen muodostus ei onnistunut. Vastasitko varmasti rehellisesti?</p>'
 
@@ -142,6 +144,7 @@
 
             function showOffer(url) {
                 qrcode.makeCode(url)
+                walletLink.href = url
                 const qrDiv = document.getElementById('qrcode')
                 const img = qrDiv.querySelector('img')
                 qrDiv.querySelectorAll('a').forEach(a => a.remove())
@@ -169,7 +172,8 @@
                 back.className = 'back'
                 back.textContent = 'Palaa'
                 o.appendChild(back)
-                l.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                // in the next frame, when translate-element has added the translations
+                requestAnimationFrame(() => walletLink.scrollIntoView({ behavior: 'smooth', block: 'end' }))
             }
         </script>
         <script src="kimallukset.js"></script>

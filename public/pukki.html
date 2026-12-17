@@ -49,6 +49,7 @@
                     <img class="kuva etu" src="box-opened.webp" width="840" height="681" alt="" aria-hidden="true">
                 </div>
             </div>
+            <a id="avaa"><span lang="fi">Avaa lompakkosovelluksessa</span></a>
         </main>
 
         <footer>
@@ -65,6 +66,7 @@
             const o = document.getElementById('ohje')
             const l = document.getElementById('laatikko')
             const button = document.getElementById('muodosta')
+            const walletLink = document.getElementById('avaa')
             const instructions = o.innerHTML
             const errorMessage = '<p lang="fi">Oho! Jotain meni pieleen...</p>'
             let currentId = null
@@ -106,6 +108,8 @@
             function showRequest({ url, id }) {
                 currentId = id
                 qrcode.makeCode(url)
+                walletLink.href = url
+                walletLink.hidden = false
                 const qrDiv = document.getElementById('qrcode')
                 const img = qrDiv.querySelector('img')
                 qrDiv.querySelectorAll('a').forEach(a => a.remove())
@@ -123,6 +127,8 @@
                 status.textContent = '.'
                 o.appendChild(status)
                 o.appendChild(backLink())
+                // in the next frame, when translate-element has added the translations
+                requestAnimationFrame(() => walletLink.scrollIntoView({ behavior: 'smooth', block: 'end' }))
                 stopPolling()
                 polls = 0
                 interval = setInterval(checkStatus, POLL_MS)
@@ -167,21 +173,26 @@
                 let status
                 try {
                     const resp = await fetch(`/status/${encodeURIComponent(id)}`)
-                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-                    status = await resp.json()
+                    status = resp.ok ? await resp.json() : { httpError: resp.status }
                 }
                 catch (error) {
-                    console.error('Error fetching status', error)
-                    reset(errorMessage)
+                    // A phone may cut the connection while the wallet is open on it: try again
+                    console.warn('Could not fetch status, trying again', error)
                     return
                 }
                 if (id !== currentId) return // the request was replaced or cancelled meanwhile
+                if (status.httpError) {
+                    console.error('Error fetching status: HTTP', status.httpError)
+                    reset(errorMessage)
+                    return
+                }
                 const s = document.getElementById('status')
                 if (status.status === 'pending') {
                     s.textContent = '.'.repeat((polls % 5) + 1)
                     return
                 }
                 stopPolling()
+                walletLink.hidden = true // each request takes one answer
                 if (status.status === 'accepted') {
                     l.classList.remove('avattu') // wrap the gift again, the code is used
                     const { Etunimi, Sukunimi, Kiltti } = status.claims

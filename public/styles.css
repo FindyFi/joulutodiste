@@ -220,6 +220,7 @@ translate-element a[hreflang="de"]::before { content: "🇩🇪"; }
   width: 100%;
   height: 100%;
   transition: opacity 0.35s;
+  pointer-events: none; /* the code behind the photos is a link */
 }
 #laatikko .kiinni {
   z-index: 4; /* on top, so the card fading out never shows through it */
@@ -406,7 +407,7 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-button {
+button, #avaa {
   justify-self: start;
   font: inherit;
   font-weight: 700;
@@ -421,15 +422,28 @@ button {
   box-shadow: 0 6px 16px rgba(31, 36, 82, 0.25);
   transition: background-color 0.2s, transform 0.15s;
 }
-button:hover {
+button:hover, #avaa:hover {
   background: #2e3570;
 }
-button:focus-visible {
+button:focus-visible, #avaa:focus-visible {
   outline: 3px solid var(--taivaansini);
   outline-offset: 3px;
 }
-button:active {
+button:active, #avaa:active {
   transform: translateY(1px);
+}
+
+/* opens the wallet on the same device; shown with the QR code */
+#avaa {
+  display: block;
+  width: fit-content;
+  margin: 1rem auto 0;
+  scroll-margin-bottom: 7rem; /* the box moves down while it opens */
+  text-align: center;
+  text-decoration: none;
+}
+#laatikko:not(.avattu) + #avaa {
+  display: none;
 }
 
 a {
