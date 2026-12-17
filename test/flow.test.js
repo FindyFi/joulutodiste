@@ -141,6 +141,8 @@ test('the issuer publishes an Entity Configuration for the trust anchor', async 
   assert.equal(jwks.keys.length, 1)
   assert.equal(jwks.keys[0].d, undefined)
   assert.equal(metadata.federation_entity.display_name, 'Joulutodiste')
+  assert.equal(metadata.federation_entity.information_uri, `${ISSUER}/`)
+  assert.ok(metadata.federation_entity.keywords.includes('joulutodiste'))
   assert.deepEqual(metadata.vc_issuer.jwks, jwks)
 })
 

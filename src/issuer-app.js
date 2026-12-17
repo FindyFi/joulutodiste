@@ -30,6 +30,8 @@ export function createIssuerApp({ issuerUrl, verifierUrl, trustAnchor, key, x5c,
           organization_uri: 'https://findynet.fi/',
           description: 'Olen ollut kiltti -todiste joulupukille näytettäväksi',
           homepage_uri: `${issuerUrl}/`,
+          information_uri: `${issuerUrl}/`,
+          keywords: ['joulutodiste', 'joulu', 'joulupukki', 'kiltti', 'Christmas', 'Santa Claus', 'demo'],
           contacts: ['info@findy.fi']
         },
         authorityHints: [trustAnchor],
